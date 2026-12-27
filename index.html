@@ -18,6 +18,22 @@
 <section class="section wrap"><div class="head"><div><h2>One campus. More convenience.</h2><p>Two simple ways to get what you need.</p></div></div><div class="grid2"><div class="tile"><div class="tileIcon">🍛</div><div><h3>Food & delivery</h3><p>Meals and essentials from participating vendors.</p></div></div><div class="tile"><div class="tileIcon">🛍️</div><div><h3>Student marketplace</h3><p>Discover listings or sell items to fellow students.</p></div></div></div></section>
 <section class="section wrap" id="explore"><div class="head"><div><h2>Explore UniGo</h2><p>Browse approved listings from the FUADSI community.</p></div><button class="btn green" onclick="startSell()">＋ Sell an item</button></div><div class="tabs"><button id="foodTab" class="tab active" onclick="setCategory('food')">🍽 Food & essentials</button><button id="marketTab" class="tab" onclick="setCategory('market')">🛍 Marketplace</button></div><div class="tools"><input id="search" class="field" placeholder="Search listings..." oninput="render()"><select id="filter" class="field" style="max-width:170px" onchange="render()"><option value="all">All categories</option><option>Meals</option><option>Drinks</option><option>Essentials</option><option>Books</option><option>Fashion</option><option>Electronics</option><option>Other</option></select></div><div class="products" id="products"><div class="empty">Loading approved listings…</div></div><div class="notice"><b>How UniGo works:</b> New listings are reviewed before appearing here. Order enquiries, payments and delivery coordination are not yet connected; contact and arrange these directly only after confirming details with the seller.</div></section>
 </main>
+  <section id="founderDashboard" class="section wrap" style="display:none">
+  <div class="head">
+    <h2>UniGo Founder Dashboard</h2>
+    <p>Manage listings and campus operations.</p>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Pending Listings</h3>
+      <div id="pendingListings">Loading...</div>
+    </div>
+    <div class="card">
+      <h3>Recently Reviewed</h3>
+      <div id="reviewedListings">No activity yet.</div>
+    </div>
+  </div>
+</section>
 <footer><div class="wrap footer"><div><div class="brand" style="color:white"><span class="mark">U</span><span>Uni<em>Go</em></span></div><small>Everything you need. Just a UniGo away.</small></div><small>Launching at FUADSI, Iragbiji · Campus-first commerce</small></div></footer>
 <div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="dialog"><h2 id="modalTitle">Sign in to UniGo</h2><p id="modalDesc">Use your email address to continue.</p><form id="form" class="form" onsubmit="handleForm(event)"><div id="fields" class="form"></div><div class="actions"><button type="button" class="btn outline" onclick="closeModal()">Cancel</button><button type="submit" class="btn primary" id="submitBtn">Continue</button></div></form><p id="switchAuth" style="text-align:center"></p></div></div><div class="toast" id="toast"></div>
 <script>
@@ -48,5 +64,109 @@ async function handleForm(e){e.preventDefault();const d=Object.fromEntries(new F
 function orderNotLive(){toast('Ordering and payments are not connected yet. Please check back soon.')}
 client.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;$('accountBtn').textContent=currentUser?'Account':'Sign in'});
 (async()=>{await refreshUser();await loadListings()})();
-</script>
+async function initFounderDashboard(){
+  const panel=$('founderDashboard');
+  if(!panel)return;
+
+  try{
+    await refreshUser();
+
+    if(!currentUser){
+      panel.style.display='none';
+      return;
+    }
+
+    const {data:isAdmin,error:adminError}=await client.rpc('is_unigo_admin');
+
+    if(adminError)throw adminError;
+
+    if(!isAdmin){
+      panel.style.display='none';
+      return;
+    }
+
+    panel.style.display='block';
+    await loadFounderListings();
+
+  }catch(error){
+    console.error('Founder dashboard:',error);
+    panel.style.display='block';
+    $('pendingListings').textContent='Unable to load dashboard. Please refresh.';
+  }
+}
+
+async function loadFounderListings(){   const box=$('pendingListings');   box.textContent='Loading pending listings...';    const {data,error}=await client.rpc('admin_get_pending_listings');    if(error)throw error;    if(!data||data.length===0){     box.textContent='No pending listings.';     return;   }    box.innerHTML='';    data.forEach(item=>{     const card=document.createElement('div');     card.style.cssText='padding:14px;margin:12px 0;border:1px solid #ddd;border-radius:10px';      card.innerHTML=`       <h3>${esc(item.title)}</h3>       <p>${esc(item.description||'')}</p>       <p>Price: ₦${money(item.price)}</p>       <p>Category: ${esc(item.category||'')}</p>       <p>Seller: ${esc(item.seller_name||'')}</p>       <p>Phone: ${esc(item.contact_phone||'')}</p>       <p>Location: ${esc(item.location||'')}</p>       <button class="approveBtn">Approve</button>       <button class="rejectBtn">Reject</button>     `;      card.querySelector('.approveBtn').onclick=()=>reviewUniGoListing(item.id,'approved');     card.querySelector('.rejectBtn').onclick=()=>reviewUniGoListing(item.id,'rejected');      box.appendChild(card);   }); }
+  const box=$('pendingListings');
+
+  box.textContent='Loading pending listings...';
+
+  const {data,error}=await client
+    .from('listings')
+    .select('id,title,description,price,category,seller_name,contact_phone,location,created_at')
+    .eq('status','pending')
+    .order('created_at',{ascending:false});
+
+  if(error)throw error;
+
+  if(!data||data.length===0){
+    box.textContent='No pending listings.';
+    return;
+  }
+
+  box.innerHTML='';
+
+  data.forEach(item=>{
+    const card=document.createElement('div');
+    card.style.cssText='padding:14px;margin:12px 0;border:1px solid #ddd;border-radius:10px';
+
+    card.innerHTML=`
+      <h3>${esc(item.title)}</h3>
+      <p>${esc(item.description||'')}</p>
+      <p>Price: ₦${money(item.price)}</p>
+      <p>Category: ${esc(item.category||'')}</p>
+      <p>Seller: ${esc(item.seller_name||'')}</p>
+      <p>Phone: ${esc(item.contact_phone||'')}</p>
+      <p>Location: ${esc(item.location||'')}</p>
+      <button class="approveBtn">Approve</button>
+      <button class="rejectBtn">Reject</button>
+    `;
+
+    card.querySelector('.approveBtn').onclick=()=>reviewUniGoListing(item.id,'approved');
+    card.querySelector('.rejectBtn').onclick=()=>reviewUniGoListing(item.id,'rejected');
+
+    box.appendChild(card);
+  });
+}
+
+async function reviewUniGoListing(id,status){   if(!['approved','rejected'].includes(status))return;    const action=status==='approved'?'approve':'reject';    if(!confirm('Are you sure you want to '+action+' this listing?'))return;    const {data,error}=await client.rpc('admin_review_listing',{     p_listing_id:id,     p_status:status   });    if(error){     console.error(error);     alert('Could not update listing. Please try again.');     return;   }    if(!data){     alert('Listing could not be reviewed.');     return;   }    toast('Listing '+status+' successfully.');   await loadFounderListings();   await loadListings(); }
+  if(!['approved','rejected'].includes(status))return;
+
+  const action=status==='approved'?'approve':'reject';
+
+  if(!confirm('Are you sure you want to '+action+' this listing?'))return;
+
+  const {data,error}=await client
+    .from('listings')
+    .update({status})
+    .eq('id',id)
+    .eq('status','pending')
+    .select('id');
+
+  if(error){
+    console.error(error);
+    alert('Could not update listing. Please try again.');
+    return;
+  }
+
+  if(!data||data.length===0){
+    alert('This listing has already been reviewed.');
+    return;
+  }
+
+  toast('Listing '+status+' successfully.');
+  await loadFounderListings();
+  await loadListings();
+}
+
+initFounderDashboard();</script>
 </body></html>
