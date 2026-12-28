@@ -31,7 +31,19 @@
 
   <div class="priceRow">
     <strong>Subtotal</strong>
-    <strong id="cartSubtotal">₦0</strong>
+    <strong id="cartSubtotal">₦0</strong><div style="display:grid;gap:10px;margin:15px 0">
+  <h3>Delivery details</h3>
+
+  <input id="deliveryPhone" class="field" type="tel"
+    placeholder="Your phone number" required>
+
+  <input id="deliveryLocation" class="field" type="text"
+    placeholder="Hostel, block or campus location" required>
+
+  <textarea id="deliveryNote" class="field"
+    placeholder="Additional delivery instructions (optional)"
+    rows="3"></textarea>
+</div>
   </div>
 
   <button class="btn primary" id="checkoutBtn" onclick="beginCheckout()" disabled>
