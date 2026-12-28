@@ -95,17 +95,11 @@ async function initFounderDashboard(){
   }
 }
 
-async function loadFounderListings(){   const box=$('pendingListings');   box.textContent='Loading pending listings...';    const {data,error}=await client.rpc('admin_get_pending_listings');    if(error)throw error;    if(!data||data.length===0){     box.textContent='No pending listings.';     return;   }    box.innerHTML='';    data.forEach(item=>{     const card=document.createElement('div');     card.style.cssText='padding:14px;margin:12px 0;border:1px solid #ddd;border-radius:10px';      card.innerHTML=`       <h3>${esc(item.title)}</h3>       <p>${esc(item.description||'')}</p>       <p>Price: ₦${money(item.price)}</p>       <p>Category: ${esc(item.category||'')}</p>       <p>Seller: ${esc(item.seller_name||'')}</p>       <p>Phone: ${esc(item.contact_phone||'')}</p>       <p>Location: ${esc(item.location||'')}</p>       <button class="approveBtn">Approve</button>       <button class="rejectBtn">Reject</button>     `;      card.querySelector('.approveBtn').onclick=()=>reviewUniGoListing(item.id,'approved');     card.querySelector('.rejectBtn').onclick=()=>reviewUniGoListing(item.id,'rejected');      box.appendChild(card);   }); }
+async function loadFounderListings(){
   const box=$('pendingListings');
-
   box.textContent='Loading pending listings...';
 
-  const {data,error}=await client
-    .from('listings')
-    .select('id,title,description,price,category,seller_name,contact_phone,location,created_at')
-    .eq('status','pending')
-    .order('created_at',{ascending:false});
-
+  const {data,error}=await client.rpc('admin_get_pending_listings');
   if(error)throw error;
 
   if(!data||data.length===0){
@@ -138,19 +132,16 @@ async function loadFounderListings(){   const box=$('pendingListings');   box.te
   });
 }
 
-async function reviewUniGoListing(id,status){   if(!['approved','rejected'].includes(status))return;    const action=status==='approved'?'approve':'reject';    if(!confirm('Are you sure you want to '+action+' this listing?'))return;    const {data,error}=await client.rpc('admin_review_listing',{     p_listing_id:id,     p_status:status   });    if(error){     console.error(error);     alert('Could not update listing. Please try again.');     return;   }    if(!data){     alert('Listing could not be reviewed.');     return;   }    toast('Listing '+status+' successfully.');   await loadFounderListings();   await loadListings(); }
+async function reviewUniGoListing(id,status){
   if(!['approved','rejected'].includes(status))return;
 
   const action=status==='approved'?'approve':'reject';
-
   if(!confirm('Are you sure you want to '+action+' this listing?'))return;
 
-  const {data,error}=await client
-    .from('listings')
-    .update({status})
-    .eq('id',id)
-    .eq('status','pending')
-    .select('id');
+  const {data,error}=await client.rpc('admin_review_listing',{
+    p_listing_id:id,
+    p_status:status
+  });
 
   if(error){
     console.error(error);
@@ -158,8 +149,8 @@ async function reviewUniGoListing(id,status){   if(!['approved','rejected'].incl
     return;
   }
 
-  if(!data||data.length===0){
-    alert('This listing has already been reviewed.');
+  if(!data){
+    alert('Listing could not be reviewed.');
     return;
   }
 
@@ -167,6 +158,5 @@ async function reviewUniGoListing(id,status){   if(!['approved','rejected'].incl
   await loadFounderListings();
   await loadListings();
 }
-
 initFounderDashboard();</script>
 </body></html>
