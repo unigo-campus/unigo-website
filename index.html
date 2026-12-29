@@ -330,7 +330,7 @@ async function showCheckoutReceipt(checkoutId) {
     console.error('Receipt error:', error);
 
     overlay.querySelector('#receiptStatus').textContent =
-      'Your checkout was created. Some order details could not be loaded. Your reference is محفوظ:';
+      'Your checkout was created. Some order details could not be loaded. Your reference is saved:';
 
     overlay.querySelector('#receiptDetails').textContent = checkoutId;
   }
