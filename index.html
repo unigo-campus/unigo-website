@@ -254,6 +254,72 @@ async function reviewUniGoListing(id,status){
   toast('Listing '+status+' successfully.');
   await loadFounderListings();
   await loadListings();
+}async function showCheckoutReceipt(checkoutId) {
+  try {
+    const { data: checkout, error } = await client
+      .from('checkouts')
+      .select('*')
+      .eq('id', checkoutId)
+      .single();
+
+    if (error) throw error;
+
+    const { data: orders, error: orderError } = await client
+      .from('orders')
+      .select('id,status')
+      .eq('checkout_id', checkoutId);
+
+    if (orderError) throw orderError;
+
+    const orderIds = (orders || []).map(order => order.id);
+    let items = [];
+
+    if (orderIds.length) {
+      const { data, error: itemError } = await client
+        .from('order_items')
+        .select('listing_title,unit_price,quantity,line_total')
+        .in('order_id', orderIds);
+
+      if (itemError) throw itemError;
+      items = data || [];
+    }
+
+    const overlay = document.createElement('div');
+    overlay.style.cssText =
+      'position:fixed;inset:0;background:#0009;z-index:99999;display:flex;align-items:center;justify-content:center;padding:15px;overflow:auto';
+
+    overlay.innerHTML = `
+      <div style="background:white;color:#172033;width:100%;max-width:480px;padding:22px;border-radius:14px;max-height:90vh;overflow:auto">
+        <h2 style="color:#0B3D91;margin-top:0">UniGo Receipt</h2>
+        <p><strong>Reference:</strong><br>${esc(checkout.id)}</p>
+        <p><strong>Payment status:</strong> ${esc(checkout.payment_status)}</p>
+        <hr>
+        <h3>Items ordered</h3>
+        ${items.length ? items.map(item => `
+          <p>${esc(item.listing_title)} × ${item.quantity}
+          <strong style="float:right">${money(item.line_total)}</strong></p>
+        `).join('') : '<p>Order items could not be displayed.</p>'}
+        <hr>
+        <p>Items subtotal: <strong>${money(checkout.items_subtotal)}</strong></p>
+        <p>Delivery fee: <strong>${money(checkout.delivery_fee)}</strong></p>
+        <h3>Total: ${money(checkout.grand_total)}</h3>
+        <hr>
+        <p><strong>Delivery phone:</strong> ${esc(checkout.delivery_phone)}</p>
+        <p><strong>Delivery location:</strong> ${esc(checkout.delivery_location)}</p>
+        <p><strong>Delivery note:</strong> ${esc(checkout.delivery_note || 'None')}</p>
+        <button id="closeUniGoReceipt" style="width:100%;padding:12px;background:#0B3D91;color:white;border:0;border-radius:8px;font-weight:bold">
+          Close receipt
+        </button>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    overlay.querySelector('#closeUniGoReceipt').onclick = () => overlay.remove();
+
+  } catch (error) {
+    console.error('Receipt error:', error);
+    toast('Checkout was created, but the receipt could not load. Your reference is ' + checkoutId);
+  }
 }
 initFounderDashboard();</script>
 </body></html>
